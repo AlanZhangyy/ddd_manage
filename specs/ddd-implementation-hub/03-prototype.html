@@ -1,0 +1,950 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DDD实施指导和资产管理系统</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/antd@5.12/dist/reset.css">
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<style>
+:root {
+  --primary: #1677ff;
+  --bg: #f5f5f5;
+  --sidebar-w: 220px;
+  --header-h: 56px;
+  --radius: 6px;
+  --shadow: 0 1px 3px rgba(0,0,0,.08);
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: var(--bg); color: #333; }
+
+/* Layout */
+.app { display:flex; min-height:100vh; }
+.sidebar { width:var(--sidebar-w); background:#001529; color:#fff; flex-shrink:0; display:flex; flex-direction:column; }
+.sidebar-logo { padding:16px 24px; font-size:15px; font-weight:600; border-bottom:1px solid rgba(255,255,255,.1); letter-spacing:.5px; line-height:1.4; }
+.sidebar-nav { flex:1; padding:8px 0; }
+.nav-item { padding:10px 24px; cursor:pointer; display:flex; align-items:center; gap:10px; font-size:14px; color:rgba(255,255,255,.65); transition:.15s; user-select:none; }
+.nav-item:hover { color:#fff; background:rgba(255,255,255,.08); }
+.nav-item.active { color:#fff; background:var(--primary); }
+.nav-item .dot { width:6px; height:6px; border-radius:50%; background:currentColor; flex-shrink:0; }
+.main { flex:1; display:flex; flex-direction:column; }
+.header { height:var(--header-h); background:#fff; border-bottom:1px solid #e8e8e8; display:flex; align-items:center; justify-content:flex-end; padding:0 24px; gap:12px; font-size:13px; color:#666; flex-shrink:0; }
+.header .user { display:flex; align-items:center; gap:6px; }
+.header .avatar { width:32px; height:32px; border-radius:50%; background:var(--primary); color:#fff; display:flex; align-items:center; justify-content:center; font-size:14px; }
+.content { flex:1; padding:20px 24px; overflow:auto; }
+.page { display:none; }
+.page.active { display:block; }
+
+/* Cards */
+.card { background:#fff; border-radius:var(--radius); box-shadow:var(--shadow); padding:20px; margin-bottom:16px; }
+.card-title { font-size:16px; font-weight:600; margin-bottom:16px; padding-bottom:12px; border-bottom:1px solid #f0f0f0; }
+
+/* Shuttle Bar */
+.shuttle { display:flex; gap:0; background:#fff; border-radius:var(--radius); box-shadow:var(--shadow); overflow:hidden; margin-bottom:20px; }
+.shuttle-item { flex:1; padding:14px 16px; text-align:center; cursor:pointer; font-size:14px; border-bottom:3px solid transparent; transition:.15s; position:relative; user-select:none; }
+.shuttle-item:hover { background:#fafafa; }
+.shuttle-item.active { border-bottom-color:var(--primary); color:var(--primary); font-weight:600; background:#f0f5ff; }
+.shuttle-item .step-num { display:inline-block; width:22px; height:22px; line-height:22px; border-radius:50%; background:#e8e8e8; margin-right:6px; font-size:12px; }
+.shuttle-item.active .step-num { background:var(--primary); color:#fff; }
+.shuttle-item::after { content:''; position:absolute; right:-8px; top:50%; transform:translateY(-50%); border-left:8px solid #d9d9d9; border-top:6px solid transparent; border-bottom:6px solid transparent; z-index:1; }
+.shuttle-item:last-child::after { display:none; }
+
+/* Markdown area */
+.md-content h2 { font-size:18px; margin:16px 0 8px; }
+.md-content h3 { font-size:15px; margin:12px 0 6px; }
+.md-content p { line-height:1.7; margin:6px 0; color:#555; }
+.md-content ul { padding-left:20px; }
+.md-content li { margin:4px 0; line-height:1.6; }
+.md-content code { background:#f5f5f5; padding:2px 6px; border-radius:3px; font-size:13px; }
+.md-content pre { background:#f5f5f5; padding:12px; border-radius:4px; overflow-x:auto; }
+.md-content blockquote { border-left:3px solid var(--primary); padding:8px 12px; margin:8px 0; background:#f0f5ff; color:#555; }
+.md-content table { border-collapse:collapse; width:100%; margin:8px 0; }
+.md-content th, .md-content td { border:1px solid #e8e8e8; padding:8px 12px; text-align:left; font-size:13px; }
+.md-content th { background:#fafafa; font-weight:600; }
+
+/* Toolbar */
+.toolbar { display:flex; align-items:center; gap:12px; margin-bottom:16px; }
+.toolbar .btn { padding:7px 16px; border:1px solid #d9d9d9; border-radius:var(--radius); background:#fff; cursor:pointer; font-size:13px; transition:.15s; display:inline-flex; align-items:center; gap:6px; }
+.toolbar .btn:hover { border-color:var(--primary); color:var(--primary); }
+.toolbar .btn.primary { background:var(--primary); color:#fff; border-color:var(--primary); }
+.toolbar .btn.primary:hover { background:#4096ff; }
+.toolbar .btn.danger { color:#ff4d4f; border-color:#ff4d4f; }
+.toolbar .btn.danger:hover { background:#fff2f0; }
+.toolbar .btn-group { display:flex; border-radius:var(--radius); overflow:hidden; border:1px solid #d9d9d9; }
+.toolbar .btn-group .btn { border:none; border-radius:0; }
+.toolbar .btn-group .btn.active { background:var(--primary); color:#fff; }
+.toolbar input[type="text"], .toolbar select { padding:7px 12px; border:1px solid #d9d9d9; border-radius:var(--radius); font-size:13px; outline:none; }
+.toolbar input[type="text"]:focus, .toolbar select:focus { border-color:var(--primary); }
+.toolbar input[type="text"] { width:200px; }
+
+/* Tree */
+.tree { font-size:13px; }
+.tree-row { display:flex; align-items:center; padding:6px 8px; border-radius:4px; cursor:pointer; gap:6px; }
+.tree-row:hover { background:#f5f5f5; }
+.tree-row .expander { width:18px; text-align:center; flex-shrink:0; font-size:11px; color:#999; cursor:pointer; }
+.tree-row .name { flex:1; }
+.tree-row .type-tag { font-size:11px; padding:1px 8px; border-radius:10px; background:#f0f0f0; color:#666; flex-shrink:0; }
+.tree-row .type-tag.bc { background:#e6f4ff; color:#1677ff; }
+.tree-row .type-tag.ar { background:#f6ffed; color:#52c41a; }
+.tree-row .type-tag.e { background:#fff7e6; color:#fa8c16; }
+.tree-row .type-tag.vo { background:#f9f0ff; color:#722ed1; }
+.tree-row .type-tag.do { background:#e6fffb; color:#13c2c2; }
+.tree-row .type-tag.ds { background:#fff0f6; color:#eb2f96; }
+.tree-row .actions { display:none; gap:4px; flex-shrink:0; }
+.tree-row:hover .actions { display:flex; }
+.tree-row .actions span { padding:2px 6px; font-size:12px; border-radius:3px; cursor:pointer; }
+.tree-row .actions .edit { color:var(--primary); }
+.tree-row .actions .edit:hover { background:#e6f4ff; }
+.tree-row .actions .del { color:#ff4d4f; }
+.tree-row .actions .del:hover { background:#fff2f0; }
+.tree-children { margin-left:24px; border-left:1px dashed #e8e8e8; padding-left:4px; }
+.tree-children.collapsed { display:none; }
+
+/* Graph */
+.graph-container { position:relative; height:500px; border:1px solid #e8e8e8; border-radius:var(--radius); background:#fafafa; overflow:hidden; }
+.graph-svg { width:100%; height:100%; }
+.graph-node { cursor:pointer; }
+.graph-node rect { fill:#fff; stroke:var(--primary); stroke-width:2; rx:8; }
+.graph-node text { font-size:12px; text-anchor:middle; fill:#333; }
+.graph-node:hover rect { fill:#f0f5ff; stroke-width:3; }
+
+/* Modal */
+.modal-overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:1000; align-items:center; justify-content:center; }
+.modal-overlay.show { display:flex; }
+.modal { background:#fff; border-radius:8px; box-shadow:0 6px 16px rgba(0,0,0,.15); width:640px; max-height:80vh; display:flex; flex-direction:column; }
+.modal-header { padding:16px 20px; border-bottom:1px solid #f0f0f0; font-size:16px; font-weight:600; display:flex; justify-content:space-between; align-items:center; }
+.modal-body { padding:20px; overflow-y:auto; flex:1; }
+.modal-footer { padding:12px 20px; border-top:1px solid #f0f0f0; display:flex; justify-content:flex-end; gap:8px; }
+.form-group { margin-bottom:14px; }
+.form-group label { display:block; margin-bottom:4px; font-size:13px; font-weight:500; color:#555; }
+.form-group input, .form-group select, .form-group textarea { width:100%; padding:7px 12px; border:1px solid #d9d9d9; border-radius:4px; font-size:13px; outline:none; }
+.form-group input:focus, .form-group select:focus, .form-group textarea:focus { border-color:var(--primary); box-shadow:0 0 0 2px rgba(22,119,255,.1); }
+.form-group textarea { resize:vertical; min-height:80px; }
+.form-group .hint { font-size:11px; color:#999; margin-top:2px; }
+
+/* Table */
+table.data-table { width:100%; border-collapse:collapse; font-size:13px; }
+table.data-table th { background:#fafafa; padding:10px 12px; text-align:left; font-weight:600; border-bottom:1px solid #e8e8e8; }
+table.data-table td { padding:10px 12px; border-bottom:1px solid #f0f0f0; }
+table.data-table tr:hover td { background:#fafafa; }
+.tag { font-size:11px; padding:2px 8px; border-radius:10px; display:inline-block; }
+.tag.architect { background:#e6f4ff; color:#1677ff; }
+.tag.dev { background:#f6ffed; color:#52c41a; }
+.tag.manager { background:#fff7e6; color:#fa8c16; }
+.tag.admin { background:#f9f0ff; color:#722ed1; }
+
+/* Empty */
+.empty { text-align:center; padding:48px 20px; color:#999; }
+.empty .icon { font-size:48px; margin-bottom:12px; }
+
+/* Toast */
+.toast { position:fixed; top:20px; right:20px; background:#fff; border-radius:8px; box-shadow:0 4px 12px rgba(0,0,0,.15); padding:12px 20px; z-index:2000; display:none; align-items:center; gap:8px; font-size:14px; }
+.toast.show { display:flex; }
+.toast.success { border-left:4px solid #52c41a; }
+.toast.error { border-left:4px solid #ff4d4f; }
+
+/* Drag */
+.dragging { opacity:.5; }
+.drag-handle { cursor:grab; color:#999; margin-right:4px; }
+.drag-handle:active { cursor:grabbing; }
+
+/* Step blocks */
+.step-block { background:#fff; border-radius:var(--radius); box-shadow:var(--shadow); padding:20px 24px; margin-bottom:16px; }
+.step-block h2 { font-size:17px; color:#333; margin-bottom:12px; padding-bottom:8px; border-bottom:2px solid var(--primary); display:flex; align-items:center; gap:8px; }
+.step-block h2 .icon { font-size:18px; }
+.step-block .md-content p { line-height:1.8; margin:6px 0; color:#555; }
+.step-block .md-content ul, .step-block .md-content ol { padding-left:20px; margin:8px 0; }
+.step-block .md-content li { margin:5px 0; line-height:1.7; color:#555; }
+.step-block .md-content strong { color:#333; }
+.step-block .md-content table { border-collapse:collapse; width:100%; margin:10px 0; font-size:13px; }
+.step-block .md-content th, .step-block .md-content td { border:1px solid #e8e8e8; padding:8px 12px; text-align:left; }
+.step-block .md-content th { background:#fafafa; font-weight:600; }
+.step-block .md-content blockquote { border-left:3px solid var(--primary); padding:10px 14px; margin:10px 0; background:#f0f5ff; color:#555; border-radius:0 4px 4px 0; }
+.step-block .md-content code { background:#f5f5f5; padding:2px 6px; border-radius:3px; font-size:13px; color:#d4380d; }
+.step-block .md-content pre { background:#f5f5f5; padding:12px 16px; border-radius:6px; overflow-x:auto; margin:10px 0; }
+.step-block .md-content pre code { background:none; padding:0; color:#333; }
+.step-block .md-content a { color:var(--primary); }
+.step-block .md-content h3 { font-size:15px; margin:14px 0 8px; color:#444; }
+
+/* Graph tooltip */
+.graph-tooltip { position:absolute; background:rgba(0,0,0,.82); color:#fff; border-radius:8px; padding:16px 18px; font-size:13px; pointer-events:none; z-index:100; min-width:200px; max-width:320px; display:none; backdrop-filter:blur(4px); }
+.graph-tooltip .tt-title { font-size:15px; font-weight:600; margin-bottom:10px; color:#fff; border-bottom:1px solid rgba(255,255,255,.2); padding-bottom:8px; }
+.graph-tooltip .tt-section { margin-top:8px; }
+.graph-tooltip .tt-label { font-size:11px; color:rgba(255,255,255,.55); margin-bottom:4px; text-transform:uppercase; letter-spacing:.5px; }
+.graph-tooltip .tt-list { list-style:none; padding:0; margin:0; }
+.graph-tooltip .tt-list li { padding:2px 0; font-size:13px; color:rgba(255,255,255,.9); }
+
+/* Relation rows in form */
+.rel-rows { margin-top:8px; }
+.rel-row { display:flex; gap:8px; align-items:center; margin-bottom:8px; padding:8px; background:#fafafa; border-radius:4px; }
+.rel-row select, .rel-row input { padding:5px 8px; border:1px solid #d9d9d9; border-radius:4px; font-size:13px; }
+.rel-row select { flex:1; }
+.rel-row input { flex:2; }
+.rel-row .btn-remove { color:#ff4d4f; cursor:pointer; font-size:18px; line-height:1; padding:2px 4px; }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="sidebar-logo">DDD实施指导<br>与资产管理系统</div>
+    <nav class="sidebar-nav">
+      <div class="nav-item active" data-page="steps">
+        <span class="dot"></span> 实施步骤速览
+      </div>
+      <div class="nav-item" data-page="assets">
+        <span class="dot"></span> DDD 资产
+      </div>
+      <div class="nav-item admin-only" data-page="admin">
+        <span class="dot"></span> 系统管理
+      </div>
+    </nav>
+  </aside>
+
+  <!-- Main -->
+  <div class="main">
+    <header class="header">
+      <span>欢迎，张架构</span>
+      <div class="user"><div class="avatar">张</div></div>
+    </header>
+
+    <div class="content">
+      <!-- ==================== PAGE: 实施步骤速览 ==================== -->
+      <div class="page active" id="page-steps">
+        <div class="shuttle" id="shuttle">
+          <div class="shuttle-item active" data-step="0"><span class="step-num">1</span>需求分析</div>
+          <div class="shuttle-item" data-step="1"><span class="step-num">2</span>战略设计</div>
+          <div class="shuttle-item" data-step="2"><span class="step-num">3</span>战术设计</div>
+          <div class="shuttle-item" data-step="3"><span class="step-num">4</span>代码实现</div>
+        </div>
+
+        <div class="md-content" id="step-content"></div>
+      </div>
+
+      <!-- ==================== PAGE: DDD 资产 ==================== -->
+      <div class="page" id="page-assets">
+        <div class="toolbar">
+          <div class="btn-group" id="view-toggle">
+            <button class="btn active" data-view="list">📋 列表视图</button>
+            <button class="btn" data-view="graph">🗺 关系图视图</button>
+          </div>
+          <button class="btn primary" onclick="openAssetModal()">+ 录入资产</button>
+          <input type="text" placeholder="搜索资产..." id="asset-search" oninput="renderTree()">
+          <select id="asset-filter" onchange="renderTree()">
+            <option value="">全部类型</option>
+            <option value="bc">限界上下文</option>
+            <option value="ar">聚合根</option>
+            <option value="e">实体</option>
+            <option value="vo">值对象</option>
+            <option value="do">领域对象</option>
+            <option value="ds">领域服务</option>
+          </select>
+        </div>
+
+        <!-- 列表视图 -->
+        <div class="card" id="view-list">
+          <div class="tree" id="asset-tree"></div>
+          <div class="empty" id="tree-empty" style="display:none"><div class="icon">📭</div><p>暂无 DDD 资产</p><button class="btn primary" onclick="openAssetModal()">+ 录入第一条资产</button></div>
+        </div>
+
+        <!-- 关系图视图 -->
+        <div class="card" id="view-graph" style="display:none">
+          <div style="margin-bottom:8px;font-size:12px;color:#999;">💡 拖拽节点调整位置 | 滚轮缩放 | 点击节点查看详情</div>
+          <div class="graph-container" id="graph-container">
+            <svg class="graph-svg" id="graph-svg"></svg>
+            <div class="graph-tooltip" id="graph-tooltip"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== PAGE: 系统管理 ==================== -->
+      <div class="page" id="page-admin">
+        <!-- 步骤管理 -->
+        <div class="card">
+          <div class="card-title">📋 实施步骤管理</div>
+          <div style="margin-bottom:12px">
+            <button class="btn primary" onclick="openStepModal()">+ 新增步骤</button>
+          </div>
+          <table class="data-table" id="step-table">
+            <thead><tr><th style="width:40px"></th><th>排序</th><th>标题</th><th style="width:160px">操作</th></tr></thead>
+            <tbody></tbody>
+          </table>
+          <div class="empty" id="step-empty" style="display:none"><p>暂无步骤，点击"+ 新增步骤"开始</p></div>
+        </div>
+
+        <!-- 用户管理 -->
+        <div class="card">
+          <div class="card-title">👥 用户与权限</div>
+          <table class="data-table">
+            <thead><tr><th>姓名</th><th>工号</th><th>角色</th><th>最近登录</th><th style="width:100px">操作</th></tr></thead>
+            <tbody id="user-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Asset Modal -->
+<div class="modal-overlay" id="asset-modal">
+  <div class="modal" style="width:680px">
+    <div class="modal-header"><span id="asset-modal-title">录入 DDD 资产</span><span style="cursor:pointer;font-size:20px" onclick="closeModal('asset-modal')">&times;</span></div>
+    <div class="modal-body" id="asset-modal-body"></div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('asset-modal')">取消</button>
+      <button class="btn primary" onclick="saveAsset()">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- Step Modal -->
+<div class="modal-overlay" id="step-modal">
+  <div class="modal" style="width:720px">
+    <div class="modal-header"><span id="step-modal-title">新增步骤</span><span style="cursor:pointer;font-size:20px" onclick="closeModal('step-modal')">&times;</span></div>
+    <div class="modal-body" id="step-modal-body"></div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('step-modal')">取消</button>
+      <button class="btn primary" onclick="saveStep()">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- Confirm Modal -->
+<div class="modal-overlay" id="confirm-modal">
+  <div class="modal" style="width:400px">
+    <div class="modal-header"><span>确认操作</span></div>
+    <div class="modal-body" id="confirm-body"></div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('confirm-modal')">取消</button>
+      <button class="btn danger" id="confirm-btn" onclick="">确认删除</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ====== DATA STORE ======
+let steps = [
+  { id:1, title:'需求分析', sort_order:1, approach:'\n\n需求分析是 DDD 实施的**起点**，核心目标是理解业务领域，识别核心子域和支撑子域。\n\n### 关键活动\n1. 与领域专家进行 Event Storming 工作坊\n2. 识别业务事件、命令、聚合\n3. 划分核心域、支撑域、通用域\n\n> 建议投入 1-2 周时间，确保业务理解不偏差', outputs:'\n\n| 产出物 | 说明 |\n|--------|------|\n| 业务事件清单 | 按时间线排列的领域事件 |\n| 子域划分图 | 核心域/支撑域/通用域分类 |\n| 术语表初稿 | 统一的业务语言词汇表 |\n\n```\n产出物以 Markdown 文档形式沉淀到本系统\n```', golden_cases:'\n\n### 交易风控系统\n- 通过 3 次 Event Storming 工作坊，识别出 **5 个核心事件流**\n- 成功划分"交易评估"和"规则管理"两个核心子域\n- [查看完整案例 →](/cases/risk-control)', faq:'\n\n**Q: Event Storming 需要哪些人参与？**\nA: 必须包含领域专家、产品经理、架构师和核心开发。建议 5-8 人。\n\n**Q: 子域划分和限界上下文是什么关系？**\nA: 子域是问题空间的概念，限界上下文是解决方案空间的概念。一个子域通常对应一个限界上下文，但并非严格一一对应。' },
+  { id:2, title:'战略设计', sort_order:2, approach:'\n\n战略设计阶段将需求分析的结果**固化为架构蓝图**。\n\n### 关键活动\n1. 识别限界上下文（Bounded Context）\n2. 定义上下文之间的关系（Context Mapping）\n3. 确认每个上下文的职责边界', outputs:'\n\n- **上下文映射图** — 展示各上下文间的上下游、防腐层等关系\n- **上下文职责说明书** — 每个限界上下文的边界和职责描述\n- **集成关系表** — 上下文间的接口和通信方式约定', golden_cases:'\n\n### 账户管理系统\n- 划分出"用户账户""账户流水""账户授权"3 个限界上下文\n- 用户账户与账户流水之间为上游/下游关系\n- 账户授权通过防腐层隔离外部身份系统', faq:'\n\n**Q: 一个微服务对应一个限界上下文吗？**\nA: 通常是，但不绝对。关键看团队的协作边界和变更频率。\n\n**Q: 上下文粒度多大合适？**\nA: 以"一个团队能够独立维护"为参考。如果上下文过大，说明还可以进一步拆分。' },
+  { id:3, title:'战术设计', sort_order:3, approach:'\n\n战术设计聚焦于**单个限界上下文内部**的领域模型细化。\n\n### 关键活动\n1. 识别聚合根和聚合边界\n2. 设计实体和值对象\n3. 定义领域服务和领域事件', outputs:'\n\n- **聚合根清单** — 每个聚合根的ID、属性、行为\n- **领域模型类图** — 实体、值对象及其关系\n- **领域服务接口** — 服务方法签名和契约', golden_cases:'\n\n### 交易域\n- 识别出"交易订单"聚合根，聚合内包含"交易明细"实体和"金额"值对象\n- 领域服务"订单校验服务"定义 3 个校验方法\n- 聚合根状态机定义了 6 种状态流转', faq:'\n\n**Q: 聚合根的设计原则？**\nA: 一个聚合一次事务只修改一个聚合根。聚合尽量小，通过 ID 引用而非对象引用关联其他聚合。\n\n**Q: 实体和值对象的区别？**\nA: 实体有唯一标识（ID），值对象通过属性值定义相等性，没有独立 ID。' },
+  { id:4, title:'代码实现', sort_order:4, approach:'\n\n将领域模型**转化为可工作代码**，保持模型与代码的一致性。\n\n### 关键活动\n1. 搭建分层架构（接口层、应用层、领域层、基础设施层）\n2. 编写领域模型代码（聚合根、实体、值对象）\n3. 实现 Repository 和领域服务', outputs:'\n\n- **分层架构代码骨架** — Controller → Application → Domain → Infrastructure\n- **Repository 接口与实现** — 数据的持久化和查询\n- **单元测试** — 覆盖核心领域逻辑', golden_cases:'\n\n### 支付域实现\n- 采用 CQRS 模式分离读写模型\n- Repository 使用接口抽象，基础设施层通过 MyBatis 实现\n- 领域层零框架依赖，纯 Java 对象承载业务逻辑', faq:'\n\n**Q: 领域层能依赖框架吗？**\nA: 不建议。领域层应保持纯 POJO，不依赖 Spring 等框架，确保可测试性和可迁移性。\n\n**Q: 跨聚合的操作怎么处理？**\nA: 通过领域事件或应用服务协调，不要在单个事务中修改多个聚合。' }
+];
+
+let assets = {
+  bc: [
+    { id:1, name:'用户账户域', description:'负责用户账户的全生命周期管理', responsibility:'账户开立、变更、销户、密码管理', team:'零售平台团队', remark:'' },
+    { id:2, name:'交易域', description:'处理核心交易的执行与记录', responsibility:'交易受理、执行、确认、冲正', team:'交易平台团队', remark:'' },
+    { id:3, name:'风控域', description:'交易风险评估与管控', responsibility:'实时风险评估、规则执行、预警', team:'风控团队', remark:'与交易域为上游/下游关系' },
+  ],
+  ar: [
+    { id:1, name:'用户账户', description:'用户账户聚合根', bcId:1, remark:'' },
+    { id:2, name:'账户流水', description:'账户资金流水聚合根', bcId:1, remark:'' },
+    { id:3, name:'交易订单', description:'交易订单聚合根', bcId:2, remark:'' },
+  ],
+  e: [
+    { id:1, name:'用户资料', description:'包含姓名、证件等基础信息', bcId:1, arId:1, remark:'' },
+    { id:2, name:'交易明细', description:'单笔交易的详细信息', bcId:2, arId:3, remark:'' },
+  ],
+  vo: [
+    { id:1, name:'手机号', description:'11位手机号码', bcId:1, arId:1, remark:'' },
+    { id:2, name:'金额', description:'币种+数值的不可变组合', bcId:2, arId:3, remark:'' },
+  ],
+  do: [
+    { id:1, name:'账户余额', description:'账户当前余额快照', bcId:1, remark:'' },
+    { id:2, name:'交易日历', description:'交易日、节假日判断', bcId:2, remark:'' },
+  ],
+  ds: [
+    { id:1, name:'账户校验服务', description:'校验账户状态、权限等', bcId:1, remark:'' },
+    { id:2, name:'订单路由服务', description:'根据交易类型路由到对应处理器', bcId:2, remark:'' },
+  ],
+};
+
+let relationships = [
+  { id:1, sourceId:1, targetId:2, type:'U', description:'账户域为交易域提供账户校验' },
+  { id:2, sourceId:2, targetId:3, type:'U', description:'交易域向风控域上报交易事件' },
+  { id:3, sourceId:3, targetId:2, type:'D', description:'风控域接收交易域的上报' },
+];
+
+let users = [
+  { id:1, userId:'zhangjs', userName:'张架构', role:'architect', lastLogin:'2026-05-13 09:30' },
+  { id:2, userId:'lipm', userName:'李产品', role:'dev', lastLogin:'2026-05-12 17:20' },
+  { id:3, userId:'wangjl', userName:'王经理', role:'manager', lastLogin:'2026-05-10 14:05' },
+  { id:4, userId:'admin', userName:'系统管理员', role:'admin', lastLogin:'2026-05-13 08:00' },
+];
+
+let currentUser = { role:'architect' }; // Simulated SSO role
+let currentStepIdx = 0;
+let nextId = { bc:4, ar:4, e:3, vo:3, do:3, ds:3, step:5, rel:4 };
+
+// ====== NAVIGATION ======
+document.querySelectorAll('.nav-item').forEach(item => {
+  item.addEventListener('click', () => {
+    document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
+    item.classList.add('active');
+    const page = item.dataset.page;
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.getElementById('page-' + page).classList.add('active');
+    if (page === 'assets') { renderTree(); renderGraph(); }
+    if (page === 'admin') renderAdmin();
+  });
+});
+
+// ====== STEP SHUTTLE ======
+function initShuttle() {
+  const shuttle = document.getElementById('shuttle');
+  shuttle.innerHTML = steps.map((s, i) =>
+    `<div class="shuttle-item ${i===currentStepIdx?'active':''}" data-step="${i}"><span class="step-num">${i+1}</span>${s.title}</div>`
+  ).join('');
+  shuttle.querySelectorAll('.shuttle-item').forEach(item => {
+    item.addEventListener('click', () => {
+      shuttle.querySelectorAll('.shuttle-item').forEach(i => i.classList.remove('active'));
+      item.classList.add('active');
+      currentStepIdx = parseInt(item.dataset.step);
+      renderStepContent();
+    });
+  });
+  renderStepContent();
+}
+
+function md2html(md) {
+  if (!md) return '';
+  return marked.parse(md);
+}
+function renderStepContent() {
+  const s = steps[currentStepIdx];
+  if (!s) { document.getElementById('step-content').innerHTML = '<div class="empty"><p>暂无步骤内容</p></div>'; return; }
+  document.getElementById('step-content').innerHTML = `
+    <div class="step-block"><h2><span class="icon">📋</span>实施方式</h2><div class="md-content">${md2html(s.approach)}</div></div>
+    <div class="step-block"><h2><span class="icon">📦</span>产出物</h2><div class="md-content">${md2html(s.outputs)}</div></div>
+    ${s.golden_cases ? `<div class="step-block"><h2><span class="icon">🏆</span>金牌案例</h2><div class="md-content">${md2html(s.golden_cases)}</div></div>` : ''}
+    ${s.faq ? `<div class="step-block"><h2><span class="icon">❓</span>常见问题</h2><div class="md-content">${md2html(s.faq)}</div></div>` : ''}
+  `;
+}
+
+// ====== ASSET TREE ======
+function renderTree() {
+  const search = (document.getElementById('asset-search')?.value || '').toLowerCase();
+  const filter = document.getElementById('asset-filter')?.value || '';
+  const container = document.getElementById('asset-tree');
+  const empty = document.getElementById('tree-empty');
+  let html = '';
+  let totalVisible = 0;
+
+  const typeLabels = { bc:'限界上下文', ar:'聚合根', e:'实体', vo:'值对象', do:'领域对象', ds:'领域服务' };
+  const typeClasses = { bc:'bc', ar:'ar', e:'e', vo:'vo', do:'do', ds:'ds' };
+
+  assets.bc.forEach(bc => {
+    if (search && !bc.name.toLowerCase().includes(search)) return;
+    if (filter && filter !== 'bc') return;
+    totalVisible++;
+    html += `<div class="tree-row" data-type="bc" data-id="${bc.id}"><span class="expander" onclick="toggleTree(event)">▼</span><span class="name">${bc.name}</span><span class="type-tag bc">限界上下文</span><span class="actions">${actionBtns('bc', bc.id)}<span class="edit" onclick="editAsset('bc',${bc.id})">编辑</span><span class="del" onclick="delAsset('bc',${bc.id})">删除</span></span></div>`;
+    html += `<div class="tree-children">`;
+
+    // Aggregate Roots
+    (assets.ar.filter(a => a.bcId === bc.id)).forEach(ar => {
+      if (search && !ar.name.toLowerCase().includes(search)) return;
+      if (filter && filter !== 'ar') return;
+      totalVisible++;
+      html += `<div class="tree-row" data-type="ar" data-id="${ar.id}"><span class="expander" onclick="toggleTree(event)">▼</span><span class="name">${ar.name}</span><span class="type-tag ar">聚合根</span><span class="actions">${actionBtns('ar', ar.id)}<span class="edit" onclick="editAsset('ar',${ar.id})">编辑</span><span class="del" onclick="delAsset('ar',${ar.id})">删除</span></span></div>`;
+      html += `<div class="tree-children">`;
+
+      // Entities under this AR
+      (assets.e.filter(e => e.arId === ar.id)).forEach(e => {
+        if (search && !e.name.toLowerCase().includes(search)) return;
+        if (filter && filter !== 'e') return;
+        totalVisible++;
+        html += `<div class="tree-row" data-type="e" data-id="${e.id}"><span class="expander" style="visibility:hidden">▶</span><span class="name">${e.name}</span><span class="type-tag e">实体</span><span class="actions"><span class="edit" onclick="editAsset('e',${e.id})">编辑</span><span class="del" onclick="delAsset('e',${e.id})">删除</span></span></div>`;
+      });
+      // Value Objects under this AR
+      (assets.vo.filter(v => v.arId === ar.id)).forEach(vo => {
+        if (search && !vo.name.toLowerCase().includes(search)) return;
+        if (filter && filter !== 'vo') return;
+        totalVisible++;
+        html += `<div class="tree-row" data-type="vo" data-id="${vo.id}"><span class="expander" style="visibility:hidden">▶</span><span class="name">${vo.name}</span><span class="type-tag vo">值对象</span><span class="actions"><span class="edit" onclick="editAsset('vo',${vo.id})">编辑</span><span class="del" onclick="delAsset('vo',${vo.id})">删除</span></span></div>`;
+      });
+
+      html += `</div>`;
+    });
+
+    // Domain Objects
+    (assets.do.filter(d => d.bcId === bc.id)).forEach(d => {
+      if (search && !d.name.toLowerCase().includes(search)) return;
+      if (filter && filter !== 'do') return;
+      totalVisible++;
+      html += `<div class="tree-row" data-type="do" data-id="${d.id}"><span class="expander" style="visibility:hidden">▶</span><span class="name">${d.name}</span><span class="type-tag do">领域对象</span><span class="actions"><span class="edit" onclick="editAsset('do',${d.id})">编辑</span><span class="del" onclick="delAsset('do',${d.id})">删除</span></span></div>`;
+    });
+
+    // Domain Services
+    (assets.ds.filter(s => s.bcId === bc.id)).forEach(s => {
+      if (search && !s.name.toLowerCase().includes(search)) return;
+      if (filter && filter !== 'ds') return;
+      totalVisible++;
+      html += `<div class="tree-row" data-type="ds" data-id="${s.id}"><span class="expander" style="visibility:hidden">▶</span><span class="name">${s.name}</span><span class="type-tag ds">领域服务</span><span class="actions"><span class="edit" onclick="editAsset('ds',${s.id})">编辑</span><span class="del" onclick="delAsset('ds',${s.id})">删除</span></span></div>`;
+    });
+
+    html += `</div>`;
+  });
+
+  container.innerHTML = html;
+  empty.style.display = totalVisible === 0 ? 'block' : 'none';
+  container.style.display = totalVisible === 0 ? 'none' : 'block';
+}
+
+function actionBtns(type, id) { return currentUser.role === 'architect' || currentUser.role === 'admin' ? '' : ''; }
+
+function toggleTree(e) {
+  e.stopPropagation();
+  const expander = e.target;
+  const children = expander.parentElement.nextElementSibling;
+  if (!children || !children.classList.contains('tree-children')) return;
+  children.classList.toggle('collapsed');
+  expander.textContent = children.classList.contains('collapsed') ? '▶' : '▼';
+}
+
+// ====== GRAPH ======
+function renderGraph() {
+  const svg = document.getElementById('graph-svg');
+  const container = document.getElementById('graph-container');
+  const w = container.clientWidth;
+  const h = container.clientHeight;
+  const positions = {}; // store node positions
+
+  svg.innerHTML = '';
+
+  if (assets.bc.length === 0) {
+    svg.innerHTML = `<foreignObject width="100%" height="100%"><div class="empty" style="padding:120px 0"><p>暂无上下文数据</p><button class="btn primary" onclick="openAssetModal()">+ 录入第一条</button></div></foreignObject>`;
+    return;
+  }
+
+  // Layout nodes in a circle
+  const cx = w/2, cy = h/2, rx = Math.min(w,h)/3, ry = Math.min(w,h)/3;
+  const ns = 'http://www.w3.org/2000/svg';
+  const relLabels = { U:'上游', D:'下游', ACL:'防腐层', SK:'共享内核', PS:'合作伙伴', CS:'客户/供应商' };
+  const relColors = { U:'#1677ff', D:'#1677ff', ACL:'#fa8c16', SK:'#52c41a', PS:'#722ed1', CS:'#eb2f96' };
+
+  // Defs for arrows
+  const defs = document.createElementNS(ns, 'defs');
+  Object.entries(relColors).forEach(([t, c]) => {
+    const marker = document.createElementNS(ns, 'marker');
+    marker.setAttribute('id', 'arrow-' + t);
+    marker.setAttribute('markerWidth', '10');
+    marker.setAttribute('markerHeight', '7');
+    marker.setAttribute('refX', '10');
+    marker.setAttribute('refY', '3.5');
+    marker.setAttribute('orient', 'auto');
+    const polygon = document.createElementNS(ns, 'polygon');
+    polygon.setAttribute('points', '0 0, 10 3.5, 0 7');
+    polygon.setAttribute('fill', c);
+    marker.appendChild(polygon);
+    defs.appendChild(marker);
+  });
+  svg.appendChild(defs);
+
+  assets.bc.forEach((bc, i) => {
+    const angle = (2 * Math.PI * i / assets.bc.length) - Math.PI/2;
+    const nx = cx + rx * Math.cos(angle);
+    const ny = cy + ry * Math.sin(angle);
+    positions[bc.id] = { x:nx, y:ny };
+
+    const g = document.createElementNS(ns, 'g');
+    g.classList.add('graph-node');
+    g.setAttribute('transform', `translate(${nx-60},${ny-22})`);
+    g.style.cursor = 'pointer';
+    g.addEventListener('mouseenter', (e) => showBCTooltip(e, bc.id));
+    g.addEventListener('mouseleave', hideBCTooltip);
+
+    const rect = document.createElementNS(ns, 'rect');
+    rect.setAttribute('width', '120');
+    rect.setAttribute('height', '44');
+    rect.setAttribute('rx', '8');
+    const text = document.createElementNS(ns, 'text');
+    text.setAttribute('x', '60');
+    text.setAttribute('y', '27');
+    text.textContent = bc.name;
+    text.setAttribute('text-anchor', 'middle');
+    text.setAttribute('font-size', '12');
+
+    g.appendChild(rect);
+    g.appendChild(text);
+    svg.appendChild(g);
+  });
+
+  // Draw relationships
+  relationships.forEach(rel => {
+    const src = positions[rel.sourceId], tgt = positions[rel.targetId];
+    if (!src || !tgt) return;
+    const line = document.createElementNS(ns, 'line');
+    line.setAttribute('x1', src.x); line.setAttribute('y1', src.y);
+    line.setAttribute('x2', tgt.x); line.setAttribute('y2', tgt.y);
+    line.setAttribute('stroke', relColors[rel.type] || '#999');
+    line.setAttribute('stroke-width', rel.type==='SK'? '3' : rel.type==='CS'? '2.5' : '1.5');
+    line.setAttribute('stroke-dasharray', rel.type==='ACL' ? '5,3' : 'none');
+    line.setAttribute('marker-end', 'url(#arrow-' + rel.type + ')');
+    svg.prepend(line);
+
+    // Label
+    const mx = (src.x + tgt.x)/2, my = (src.y + tgt.y)/2;
+    const label = document.createElementNS(ns, 'text');
+    label.setAttribute('x', mx); label.setAttribute('y', my - 6);
+    label.setAttribute('text-anchor', 'middle');
+    label.setAttribute('font-size', '10');
+    label.setAttribute('fill', relColors[rel.type] || '#999');
+    label.textContent = relLabels[rel.type] || rel.type;
+    svg.appendChild(label);
+  });
+}
+
+function showBCTooltip(e, bcId) {
+  const bc = assets.bc.find(b => b.id === bcId);
+  if (!bc) return;
+  const ars = assets.ar.filter(a => a.bcId === bcId).length;
+  const entities = assets.e.filter(e => e.bcId === bcId).length;
+  const vos = assets.vo.filter(v => v.bcId === bcId).length;
+  const dos = assets.do.filter(d => d.bcId === bcId).length;
+  const dss = assets.ds.filter(s => s.bcId === bcId).length;
+  const rels = relationships.filter(r => r.sourceId === bcId || r.targetId === bcId).length;
+
+  let html = `<div class="tt-title">${bc.name}</div>`;
+  html += `<div style="font-size:12px;color:rgba(255,255,255,.65);margin-bottom:8px">${bc.description||''}</div>`;
+  html += `<ul class="tt-list">`;
+  html += `<li>聚合根：<b>${ars}</b></li>`;
+  html += `<li>实体：<b>${entities}</b></li>`;
+  html += `<li>值对象：<b>${vos}</b></li>`;
+  html += `<li>领域对象：<b>${dos}</b></li>`;
+  html += `<li>领域服务：<b>${dss}</b></li>`;
+  html += `<li>上下文关系：<b>${rels}</b></li>`;
+  html += `</ul>`;
+
+  const tooltip = document.getElementById('graph-tooltip');
+  tooltip.innerHTML = html;
+  tooltip.style.display = 'block';
+
+  const container = document.getElementById('graph-container');
+  const rect = container.getBoundingClientRect();
+  let left = e.clientX - rect.left + 16;
+  let top = e.clientY - rect.top - 10;
+  if (left + 280 > rect.width) left = e.clientX - rect.left - 290;
+  if (top + 200 > rect.height) top = rect.height - 210;
+  tooltip.style.left = left + 'px';
+  tooltip.style.top = top + 'px';
+}
+
+function hideBCTooltip() {
+  document.getElementById('graph-tooltip').style.display = 'none';
+}
+
+// ====== ASSET MODAL ======
+let editingAsset = null;
+function openAssetModal(type, id) {
+  editingAsset = null;
+  const modal = document.getElementById('asset-modal');
+  const title = document.getElementById('asset-modal-title');
+  const body = document.getElementById('asset-modal-body');
+
+  if (type && id) {
+    // Edit mode
+    editingAsset = { type, id };
+    title.textContent = '编辑 DDD 资产';
+    const item = assets[type].find(a => a.id === id);
+    body.innerHTML = renderAssetForm(type, item);
+  } else {
+    title.textContent = '录入 DDD 资产';
+    body.innerHTML = `
+      <div class="form-group"><label>资产类型</label><select id="asset-new-type" onchange="renderAssetFormDynamic()"><option value="">请选择</option><option value="bc">限界上下文</option><option value="ar">聚合根</option><option value="e">实体（选填）</option><option value="vo">值对象（选填）</option><option value="do">领域对象</option><option value="ds">领域服务</option></select></div>
+      <div id="asset-form-dynamic"></div>
+    `;
+  }
+  modal.classList.add('show');
+}
+
+function renderAssetFormDynamic() {
+  const type = document.getElementById('asset-new-type').value;
+  if (!type) { document.getElementById('asset-form-dynamic').innerHTML = ''; return; }
+  document.getElementById('asset-form-dynamic').innerHTML = renderAssetForm(type, null);
+}
+
+function renderAssetForm(type, data) {
+  const bcOpts = assets.bc.map(b => `<option value="${b.id}" ${data&&data.bcId===b.id?'selected':''}>${b.name}</option>`).join('');
+  const arOpts = assets.ar.map(a => `<option value="${a.id}" ${data&&data.arId===a.id?'selected':''}>${a.name}</option>`).join('');
+  let html = '';
+  html += `<div class="form-group"><label>名称 *</label><input id="af-name" value="${data?data.name:''}"></div>`;
+  html += `<div class="form-group"><label>描述 *</label><textarea id="af-desc">${data?data.description:''}</textarea></div>`;
+  if (type === 'bc') {
+    html += `<div class="form-group"><label>职责 *</label><textarea id="af-resp">${data?data.responsibility||'':''}</textarea></div>`;
+    html += `<div class="form-group"><label>所属团队</label><input id="af-team" value="${data?data.team||'':''}"></div>`;
+    // Relationship editor for BC
+    const relLabels = { U:'上游', D:'下游', ACL:'防腐层', SK:'共享内核', PS:'合作伙伴', CS:'客户/供应商' };
+    const otherBcs = assets.bc.filter(b => !data || b.id !== data.id);
+    const bcId = data ? data.id : null;
+    const currentRels = bcId ? relationships.filter(r => r.sourceId === bcId) : [];
+    html += `<div class="form-group"><label>上下文关系 <span class="hint">与其他限界上下文的关系</span></label>`;
+    html += `<div class="rel-rows" id="rel-rows">`;
+    currentRels.forEach((r, i) => {
+      const relOpts = Object.entries(relLabels).map(([v,l]) => `<option value="${v}" ${r.type===v?'selected':''}>${l}</option>`).join('');
+      const bcOpts2 = assets.bc.filter(b => b.id !== bcId).map(b => `<option value="${b.id}" ${r.targetId===b.id?'selected':''}>${b.name}</option>`).join('');
+      html += `<div class="rel-row"><select class="rel-target">${bcOpts2}</select><select class="rel-type">${relOpts}</select><input class="rel-desc" placeholder="关系描述（选填）" value="${r.description||''}"><span class="btn-remove" onclick="this.parentElement.remove()">×</span></div>`;
+    });
+    html += `</div>`;
+    html += `<button type="button" class="btn" style="margin-top:6px;font-size:12px" onclick="addRelRow()">+ 添加关系</button>`;
+    html += `</div>`;
+  }
+  if (['ar','e','vo','do','ds'].includes(type)) {
+    html += `<div class="form-group"><label>归属限界上下文 *</label><select id="af-bc">${bcOpts}</select></div>`;
+  }
+  if (['e','vo'].includes(type)) {
+    html += `<div class="form-group"><label>归属聚合根 <span class="hint">（选填）</span></label><select id="af-ar"><option value="">不归属聚合根</option>${arOpts}</select></div>`;
+  }
+  html += `<div class="form-group"><label>备注</label><textarea id="af-remark">${data?data.remark||'':''}</textarea></div>`;
+  return html;
+}
+
+function addRelRow() {
+  const editingId = editingAsset?.type === 'bc' ? editingAsset.id : null;
+  const otherBcs = assets.bc.filter(b => b.id !== editingId);
+  if (otherBcs.length === 0) { toast('error', '没有可关联的其他限界上下文'); return; }
+  const relLabels = { U:'上游', D:'下游', ACL:'防腐层', SK:'共享内核', PS:'合作伙伴', CS:'客户/供应商' };
+  const bcOpts = otherBcs.map(b => `<option value="${b.id}">${b.name}</option>`).join('');
+  const relOpts = Object.entries(relLabels).map(([v,l]) => `<option value="${v}">${l}</option>`).join('');
+  const row = document.createElement('div');
+  row.className = 'rel-row';
+  row.innerHTML = `<select class="rel-target">${bcOpts}</select><select class="rel-type">${relOpts}</select><input class="rel-desc" placeholder="关系描述（选填）"><span class="btn-remove" onclick="this.parentElement.remove()">×</span>`;
+  document.getElementById('rel-rows').appendChild(row);
+}
+
+function editAsset(type, id) { openAssetModal(type, id); }
+
+function saveAsset() {
+  const newType = document.getElementById('asset-new-type')?.value;
+  const type = editingAsset ? editingAsset.type : newType;
+  if (!type) { toast('error','请选择资产类型'); return; }
+
+  const name = document.getElementById('af-name')?.value?.trim();
+  const desc = document.getElementById('af-desc')?.value?.trim();
+  if (!name || !desc) { toast('error','名称和描述为必填项'); return; }
+
+  const data = { name, description:desc, remark: document.getElementById('af-remark')?.value || '' };
+  if (type === 'bc') {
+    data.responsibility = document.getElementById('af-resp')?.value || '';
+    data.team = document.getElementById('af-team')?.value || '';
+  }
+  if (['ar','e','vo','do','ds'].includes(type)) {
+    data.bcId = parseInt(document.getElementById('af-bc')?.value) || null;
+  }
+  if (['e','vo'].includes(type)) {
+    data.arId = parseInt(document.getElementById('af-ar')?.value) || null;
+  }
+
+  // Save the asset first
+  let savedId;
+  if (editingAsset) {
+    const idx = assets[editingAsset.type].findIndex(a => a.id === editingAsset.id);
+    if (idx >= 0) assets[editingAsset.type][idx] = { ...assets[editingAsset.type][idx], ...data };
+    savedId = editingAsset.id;
+    toast('success','资产已更新');
+  } else {
+    data.id = nextId[type]++;
+    assets[type].push(data);
+    savedId = data.id;
+    toast('success','资产已录入');
+  }
+
+  // Handle relationships for BC
+  if (type === 'bc') {
+    // Remove old relationships from this BC
+    relationships = relationships.filter(r => r.sourceId !== savedId);
+    // Collect new relationships from form
+    const relRows = document.querySelectorAll('#rel-rows .rel-row');
+    relRows.forEach(row => {
+      const targetId = parseInt(row.querySelector('.rel-target')?.value);
+      const relType = row.querySelector('.rel-type')?.value;
+      const desc = row.querySelector('.rel-desc')?.value?.trim() || '';
+      if (targetId && relType) {
+        relationships.push({ id: nextId.rel++, sourceId: savedId, targetId, type: relType, description: desc });
+      }
+    });
+  }
+
+  closeModal('asset-modal');
+  renderTree();
+  renderGraph();
+}
+
+function delAsset(type, id) {
+  const item = assets[type].find(a => a.id === id);
+  if (!item) return;
+  let warn = `确定要删除"${item.name}"吗？`;
+  if (type === 'bc') {
+    const count = assets.ar.filter(a => a.bcId === id).length + assets.e.filter(e => e.bcId === id).length + assets.do.filter(d => d.bcId === id).length + assets.ds.filter(s => s.bcId === id).length;
+    if (count > 0) warn += ` 将级联删除其下 ${count} 个关联资产，此操作不可恢复！`;
+  }
+  if (type === 'ar') {
+    const count = assets.e.filter(e => e.arId === id).length + assets.vo.filter(v => v.arId === id).length;
+    if (count > 0) warn += ` 将级联删除其下 ${count} 个实体/值对象，此操作不可恢复！`;
+  }
+  showConfirm(warn, () => {
+    if (type === 'bc') {
+      assets.ar = assets.ar.filter(a => a.bcId !== id);
+      assets.e = assets.e.filter(e => e.bcId !== id);
+      assets.vo = assets.vo.filter(v => v.bcId !== id);
+      assets.do = assets.do.filter(d => d.bcId !== id);
+      assets.ds = assets.ds.filter(s => s.bcId !== id);
+      relationships = relationships.filter(r => r.sourceId !== id && r.targetId !== id);
+    }
+    if (type === 'ar') {
+      assets.e = assets.e.filter(e => e.arId !== id);
+      assets.vo = assets.vo.filter(v => v.arId !== id);
+    }
+    assets[type] = assets[type].filter(a => a.id !== id);
+    toast('success','已删除');
+    renderTree();
+    renderGraph();
+  });
+}
+
+// ====== STEP MODAL ======
+let editingStep = null;
+function openStepModal(id) {
+  editingStep = id || null;
+  const modal = document.getElementById('step-modal');
+  const title = document.getElementById('step-modal-title');
+  const body = document.getElementById('step-modal-body');
+  title.textContent = id ? '编辑步骤' : '新增步骤';
+  const data = id ? steps.find(s => s.id === id) : {};
+  body.innerHTML = `
+    <div class="form-group"><label>步骤标题 *</label><input id="sm-title" value="${data?.title||''}"></div>
+    <div class="form-group"><label>实施方式 * (Markdown)</label><textarea id="sm-approach" style="min-height:120px">${data?.approach||''}</textarea></div>
+    <div class="form-group"><label>产出物 * (Markdown)</label><textarea id="sm-outputs" style="min-height:120px">${data?.outputs||''}</textarea></div>
+    <div class="form-group"><label>金牌案例 (Markdown) <span class="hint">选填</span></label><textarea id="sm-cases">${data?.golden_cases||''}</textarea></div>
+    <div class="form-group"><label>常见问题 (Markdown) <span class="hint">选填</span></label><textarea id="sm-faq">${data?.faq||''}</textarea></div>
+  `;
+  modal.classList.add('show');
+}
+
+function saveStep() {
+  const title = document.getElementById('sm-title').value.trim();
+  const approach = document.getElementById('sm-approach').value.trim();
+  const outputs = document.getElementById('sm-outputs').value.trim();
+  if (!title || !approach || !outputs) { toast('error','标题、实施方式、产出物为必填'); return; }
+  const data = {
+    title, approach, outputs,
+    golden_cases: document.getElementById('sm-cases').value,
+    faq: document.getElementById('sm-faq').value,
+  };
+  if (editingStep) {
+    const idx = steps.findIndex(s => s.id === editingStep);
+    if (idx >= 0) steps[idx] = { ...steps[idx], ...data };
+    toast('success','步骤已更新');
+  } else {
+    data.id = nextId.step++;
+    data.sort_order = steps.length + 1;
+    steps.push(data);
+    toast('success','步骤已新增');
+  }
+  closeModal('step-modal');
+  initShuttle();
+  renderAdmin();
+}
+
+function delStep(id) {
+  showConfirm('确定要删除该步骤吗？实施步骤速览将不再展示该步骤。', () => {
+    steps = steps.filter(s => s.id !== id);
+    steps.forEach((s, i) => s.sort_order = i + 1);
+    if (currentStepIdx >= steps.length) currentStepIdx = Math.max(0, steps.length - 1);
+    toast('success','步骤已删除');
+    initShuttle();
+    renderAdmin();
+  });
+}
+
+// ====== ADMIN ======
+function renderAdmin() {
+  // Step table
+  const tbody = document.querySelector('#step-table tbody');
+  const empty = document.getElementById('step-empty');
+  if (steps.length === 0) {
+    tbody.innerHTML = '';
+    empty.style.display = 'block';
+  } else {
+    empty.style.display = 'none';
+    tbody.innerHTML = steps.map((s,i) => `
+      <tr>
+        <td><span class="drag-handle">≡</span></td>
+        <td>${i+1}</td>
+        <td>${s.title}</td>
+        <td><button class="btn" style="font-size:12px;padding:3px 10px" onclick="openStepModal(${s.id})">编辑</button> <button class="btn danger" style="font-size:12px;padding:3px 10px" onclick="delStep(${s.id})">删除</button></td>
+      </tr>
+    `).join('');
+  }
+
+  // User table
+  const roleLabels = { architect:'架构师', dev:'产品/研发', manager:'管理者', admin:'平台管理员' };
+  const roleClasses = { architect:'architect', dev:'dev', manager:'manager', admin:'admin' };
+  document.getElementById('user-tbody').innerHTML = users.map(u => `
+    <tr>
+      <td>${u.userName}</td><td>${u.userId}</td>
+      <td><span class="tag ${roleClasses[u.role]}">${roleLabels[u.role]}</span></td>
+      <td>${u.lastLogin}</td>
+      <td><button class="btn" style="font-size:12px;padding:3px 10px" onclick="editUserRole(${u.id})">改角色</button></td>
+    </tr>
+  `).join('');
+}
+
+function editUserRole(id) {
+  const user = users.find(u => u.id === id);
+  if (!user) return;
+  const roles = { architect:'架构师', dev:'产品/研发', manager:'管理者', admin:'平台管理员' };
+  const opts = Object.entries(roles).map(([v, l]) => `<option value="${v}" ${user.role===v?'selected':''}>${l}</option>`).join('');
+  showConfirm(`
+    <div class="form-group"><label>修改 ${user.userName} 的角色</label><select id="role-select">${opts}</select></div>
+  `, () => {
+    user.role = document.getElementById('role-select').value;
+    toast('success','角色已更新');
+    renderAdmin();
+  }, '保存');
+}
+
+// ====== VIEW TOGGLE ======
+document.querySelectorAll('#view-toggle .btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#view-toggle .btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    const view = btn.dataset.view;
+    document.getElementById('view-list').style.display = view === 'list' ? 'block' : 'none';
+    document.getElementById('view-graph').style.display = view === 'graph' ? 'block' : 'none';
+    if (view === 'graph') { setTimeout(renderGraph, 50); }
+  });
+});
+
+// ====== COMMON ======
+function closeModal(id) { document.getElementById(id).classList.remove('show'); }
+function toast(type, msg) {
+  const el = document.getElementById('toast');
+  el.className = 'toast ' + type + ' show';
+  el.textContent = msg;
+  setTimeout(() => el.classList.remove('show'), 2500);
+}
+function showConfirm(body, onOk, okText) {
+  const modal = document.getElementById('confirm-modal');
+  document.getElementById('confirm-body').innerHTML = `<p>${body}</p>`;
+  const btn = document.getElementById('confirm-btn');
+  btn.textContent = okText || '确认删除';
+  btn.onclick = () => { onOk(); closeModal('confirm-modal'); };
+  modal.classList.add('show');
+}
+// Close modals on overlay click
+document.querySelectorAll('.modal-overlay').forEach(overlay => {
+  overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.classList.remove('show'); });
+});
+
+// ====== INIT ======
+initShuttle();
+renderTree();
+renderGraph();
+renderAdmin();
+</script>
+</body>
+</html>

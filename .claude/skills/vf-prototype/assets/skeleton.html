@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>{{feature-title}} · 原型</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: { extend: { colors: { primary: { DEFAULT: '{{primary_color}}' } } } }
+    }
+  </script>
+  <style>
+    [x-cloak] { display: none !important; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", sans-serif; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 text-sm" x-data="{ page: 'overview', collapsed: false }">
+
+  <!-- Header -->
+  <header class="fixed top-0 inset-x-0 h-14 bg-white border-b border-slate-200 flex items-center px-4 z-20">
+    <div class="font-semibold text-base">{{产品名}}</div>
+    <div class="flex-1 mx-8 max-w-md">
+      <input class="w-full h-9 px-3 rounded-md border border-slate-200 bg-slate-50 focus:bg-white focus:border-primary outline-none" placeholder="搜索...">
+    </div>
+    <!-- 通知、用户头像 -->
+  </header>
+
+  <!-- Sidebar -->
+  <aside class="fixed top-14 left-0 bottom-0 bg-white border-r border-slate-200 transition-all" :class="collapsed ? 'w-16' : 'w-56'">
+    <nav class="p-2 space-y-1">
+      <a @click="page='overview'" :class="page==='overview' ? 'bg-primary/10 text-primary' : 'hover:bg-slate-100'"
+         class="flex items-center gap-3 px-3 py-2 rounded-md cursor-pointer">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2 4 4 8-8 4 4"/></svg>
+        <span x-show="!collapsed">概览</span>
+      </a>
+      <!-- 其他菜单项 -->
+    </nav>
+  </aside>
+
+  <!-- Main -->
+  <main class="pt-14 transition-all" :class="collapsed ? 'pl-16' : 'pl-56'">
+    <div class="p-6">
+      <nav class="text-xs text-slate-500 mb-3">首页 / <span class="text-slate-700">当前页</span></nav>
+
+      <!-- 页面：概览 -->
+      <div x-show="page === 'overview'" x-cloak>
+        <div class="flex items-center justify-between mb-4">
+          <h1 class="text-lg font-semibold">概览</h1>
+          <button class="px-3 py-1.5 bg-primary text-white rounded-md hover:opacity-90">新建</button>
+        </div>
+        <div class="grid grid-cols-4 gap-4 mb-6">
+          <div class="bg-white rounded-md p-4 border border-slate-200">
+            <div class="text-slate-500 text-xs">总数</div>
+            <div class="text-2xl font-semibold mt-1">1,234</div>
+          </div>
+          <!-- 更多卡片 -->
+        </div>
+      </div>
+
+      <!-- 页面：列表 -->
+      <div x-show="page === 'list'" x-cloak>
+        <!-- 筛选区 / 表格 / 分页 -->
+      </div>
+
+      <!-- 更多页面：详情 / 新建 / ... -->
+    </div>
+  </main>
+
+</body>
+</html>

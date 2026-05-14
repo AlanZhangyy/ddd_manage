@@ -1,0 +1,26 @@
+feature: ddd-implementation-hub
+title: DDD实施指导和资产管理系统
+created_at: 2026-05-13
+current_stage: done
+stages:
+  clarify:   { status: done, file: 01-clarify.md }
+  spec:      { status: done, file: 02-prd.md }
+  prototype: { status: done, file: 03-prototype.html }
+  plan:      { status: done, file: 04-plan.md }
+history:
+  - stage: clarify
+    action: done
+    at: 2026-05-13T09:00:00+08:00
+    summary: 澄清完成——4步骤、6种资产类型、双视图、SSO认证、3菜单导航
+  - stage: spec
+    action: done
+    at: 2026-05-13T09:30:00+08:00
+    summary: PRD完成——8张表、完整API、4个功能模块验收标准
+  - stage: prototype
+    action: done
+    at: 2026-05-13T10:00:00+08:00
+    summary: 原型完成——3页面交互原型，含Markdown渲染、图谱悬停浮窗、BC关系录入
+  - stage: plan
+    action: done
+    at: 2026-05-13T10:30:00+08:00
+    summary: 技术方案完成——React+NestJS+Prisma+PostgreSQL、5阶段实施顺序、ReactFlow图谱
